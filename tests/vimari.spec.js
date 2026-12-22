@@ -176,7 +176,9 @@ describe('isVisible', () => {
 });
 
 describe('insert mode', () => {
-    it('is entered with i, which is kept from the website', () => {
+    it('is entered with i and reported by the visible tab only', () => {
+        const visibility = jest.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+        const { reportMode } = window.extensionCommunicatorMock;
         global.HUD = { showForDuration: function () {} };
         window.setSettings(require('../Vimari Extension/json/defaultSettings.json'));
         const pressI = () => {
@@ -187,6 +189,16 @@ describe('insert mode', () => {
         };
         // The key that enters insert mode is kept from the website, the next one is not.
         expect(pressI().defaultPrevented).to.be(true);
+        expect(reportMode.mock.calls.pop()).to.eql([true]);
         expect(pressI().defaultPrevented).to.be(false);
+
+        reportMode.mockClear();
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(reportMode.mock.calls).to.eql([[true]]);
+
+        visibility.mockReturnValue('hidden');
+        document.dispatchEvent(new Event('visibilitychange'));
+        expect(reportMode.mock.calls.length).to.be(1);
+        visibility.mockRestore();
     });
 });

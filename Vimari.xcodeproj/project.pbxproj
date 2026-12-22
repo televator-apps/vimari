@@ -23,6 +23,7 @@
 		E380F2642331806500640547 /* SafariExtensionViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = E380F2632331806500640547 /* SafariExtensionViewController.swift */; };
 		E380F2672331806500640547 /* SafariExtensionViewController.xib in Resources */ = {isa = PBXBuildFile; fileRef = E380F2652331806500640547 /* SafariExtensionViewController.xib */; };
 		E380F26C2331806500640547 /* ToolbarItemIcon.pdf in Resources */ = {isa = PBXBuildFile; fileRef = E380F26B2331806500640547 /* ToolbarItemIcon.pdf */; };
+		E380F26C2331806500640548 /* ToolbarItemIconInsert.pdf in Resources */ = {isa = PBXBuildFile; fileRef = E380F26B2331806500640548 /* ToolbarItemIconInsert.pdf */; };
 		E380F283233183EF00640547 /* link-hints.js in Resources */ = {isa = PBXBuildFile; fileRef = E380F278233183EE00640547 /* link-hints.js */; };
 		E380F285233183EF00640547 /* injected.js in Resources */ = {isa = PBXBuildFile; fileRef = E380F27A233183EE00640547 /* injected.js */; };
 		E380F286233183EF00640547 /* mocks.js in Resources */ = {isa = PBXBuildFile; fileRef = E380F27B233183EE00640547 /* mocks.js */; };
@@ -77,6 +78,7 @@
 		E380F2662331806500640547 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.xib; name = Base; path = Base.lproj/SafariExtensionViewController.xib; sourceTree = "<group>"; };
 		E380F2682331806500640547 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		E380F26B2331806500640547 /* ToolbarItemIcon.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = ToolbarItemIcon.pdf; sourceTree = "<group>"; };
+		E380F26B2331806500640548 /* ToolbarItemIconInsert.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; path = ToolbarItemIconInsert.pdf; sourceTree = "<group>"; };
 		E380F26D2331806500640547 /* Vimari_Extension.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Vimari_Extension.entitlements; sourceTree = "<group>"; };
 		E380F278233183EE00640547 /* link-hints.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = "link-hints.js"; sourceTree = "<group>"; };
 		E380F27A233183EE00640547 /* injected.js */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.javascript; path = injected.js; sourceTree = "<group>"; };
@@ -168,6 +170,7 @@
 				E380F277233183EE00640547 /* js */,
 				E380F2682331806500640547 /* Info.plist */,
 				E380F26B2331806500640547 /* ToolbarItemIcon.pdf */,
+				E380F26B2331806500640548 /* ToolbarItemIconInsert.pdf */,
 				E380F26D2331806500640547 /* Vimari_Extension.entitlements */,
 			);
 			path = "Vimari Extension";
@@ -297,6 +300,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				E380F26C2331806500640547 /* ToolbarItemIcon.pdf in Resources */,
+				E380F26C2331806500640548 /* ToolbarItemIconInsert.pdf in Resources */,
 				B1FD3B9923A588DE00677A52 /* defaultSettings.json in Resources */,
 				659033F124E2B77400432D0E /* svim-scripts.js in Resources */,
 				65E444F324CC3A1B008EA1DC /* SafariExtensionCommunicator.js in Resources */,

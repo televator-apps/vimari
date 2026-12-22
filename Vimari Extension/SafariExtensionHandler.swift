@@ -6,6 +6,8 @@ enum ActionType: String {
     case tabBackward
     case closeTab
     case updateSettings
+    case insertMode
+    case normalMode
 }
 
 enum InputAction: String {
@@ -64,6 +66,11 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
             closeTab(from: page)
         case .updateSettings:
             updateSettings(page: page)
+        case .insertMode:
+            // Not a template image, so Safari can keep its color.
+            setToolbarIcon(NSImage(named: "ToolbarItemIconInsert"), from: page)
+        case .normalMode:
+            setToolbarIcon(nil, from: page) // nil restores the default icon
         case .none:
             NSLog("Received message with unsupported type: \(messageName)")
         }
@@ -138,6 +145,14 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         }
     }
     
+    // MARK: Toolbar
+
+    private func setToolbarIcon(_ image: NSImage?, from page: SFSafariPage) {
+        currentWindow(from: page) { window in
+            window?.getToolbarItem { $0?.setImage(image) }
+        }
+    }
+
     // MARK: Settings
 
     private func getSetting(_ settingKey: String) -> Any? {

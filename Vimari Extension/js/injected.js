@@ -193,6 +193,7 @@ function enterNormalMode() {
 
 	// Re-enable if in insert mode
 	insertMode = false;
+    reportMode();
     HUD.showForDuration('Normal Mode', hudDuration);
 
 	Mousetrap.bind('i', enterInsertMode, 'keydown');
@@ -205,11 +206,19 @@ function enterInsertMode() {
         return // We are already in insert mode.
     }
     insertMode = true;
+    reportMode();
     HUD.showForDuration('Insert Mode', hudDuration);
 	Mousetrap.unbind('i', 'keydown');
 
     // Keep this key press from the website, unless it is being typed into a field.
     return isActiveElementEditable();
+}
+
+// The toolbar icon is shared by all tabs in a window, so only the visible tab may set it.
+function reportMode() {
+    if (document.visibilityState === 'visible') {
+        extensionCommunicator.reportMode(insertMode);
+    }
 }
 
 function executeAction(actionName) {
@@ -422,6 +431,10 @@ function inIframe () {
 
 if(!inIframe()){
     extensionCommunicator.requestSettingsUpdate()
+    reportMode();
+    // Switching tabs, and going back to a page Safari kept in memory.
+    document.addEventListener("visibilitychange", reportMode);
+    window.addEventListener("pageshow", reportMode);
 }
                                  
 // Export to make it testable
