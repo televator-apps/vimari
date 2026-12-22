@@ -152,8 +152,11 @@ Mousetrap.prototype.stopCallback = function(e, element, combo) {
 		return false;
 	}
 
+    // Events from a shadow DOM are retargeted to the host, look up the real target.
+    element = e.composedPath()[0] || element;
+
     var tagName = element.tagName;
-    var contentIsEditable = (element.contentEditable && element.contentEditable === 'true');
+    var contentIsEditable = element.isContentEditable;
 
     // stop for input, select, and textarea
     return tagName === 'INPUT' || tagName === 'SELECT' || tagName === 'TEXTAREA' || contentIsEditable;
@@ -166,7 +169,7 @@ function bindKeyCodesToActions(settings) {
 	if (topWindow) {
 		Mousetrap.bind('esc', enterNormalMode);
 		Mousetrap.bind('ctrl+[', enterNormalMode);
-		Mousetrap.bind('i', enterInsertMode);
+		Mousetrap.bind('i', enterInsertMode, 'keydown');
 		for (var actionName in actionMap) {
 			if (actionMap.hasOwnProperty(actionName)) {
 				var keyCode = getKeyCode(actionName);
@@ -178,7 +181,7 @@ function bindKeyCodesToActions(settings) {
 
 function enterNormalMode() {
 	// Clear input focus
-	document.activeElement.blur();
+	deepActiveElement().blur();
 
 	// Clear link hints (if any)
 	deactivateLinkHintsMode();
@@ -190,9 +193,10 @@ function enterNormalMode() {
 
 	// Re-enable if in insert mode
 	insertMode = false;
+    reportMode();
     HUD.showForDuration('Normal Mode', hudDuration);
 
-	Mousetrap.bind('i', enterInsertMode);
+	Mousetrap.bind('i', enterInsertMode, 'keydown');
 }
 
 // Calling it 'insert mode', but it's really just a user-triggered
@@ -202,8 +206,19 @@ function enterInsertMode() {
         return // We are already in insert mode.
     }
     insertMode = true;
+    reportMode();
     HUD.showForDuration('Insert Mode', hudDuration);
-	Mousetrap.unbind('i');
+	Mousetrap.unbind('i', 'keydown');
+
+    // Keep this key press from the website, unless it is being typed into a field.
+    return isActiveElementEditable();
+}
+
+// The toolbar icon is shared by all tabs in a window, so only the visible tab may set it.
+function reportMode() {
+    if (document.visibilityState === 'visible') {
+        extensionCommunicator.reportMode(insertMode);
+    }
 }
 
 function executeAction(actionName) {
@@ -222,7 +237,7 @@ function executeAction(actionName) {
 
 function unbindKeyCodes() {
 	Mousetrap.reset();
-    document.removeEventListener("keydown", stopSitePropagation);
+    document.removeEventListener("keydown", stopSitePropagation, true);
 }
 
 // Returns all keys bound in the settings.
@@ -252,29 +267,36 @@ function boundKeys() {
 // Stops propagation of keyboard events in normal mode. Adding this
 // callback to the document using the useCapture flag allows us to
 // prevent custom key behaviour implemented by the underlying website.
-function stopSitePropagation() {
-    return function (e) {
-        if (insertMode) {
-            // Never stop propagation in insert mode.
-            return
-        }
+function stopSitePropagation(e) {
+    if (insertMode) {
+        // Never stop propagation in insert mode.
+        return
+    }
 
-        if (settings.transparentBindings === true) {
-            if (boundKeys().has(e.key) && !isActiveElementEditable()) {
-                // If we are in normal mode with transparentBindings enabled we
-                // should only stop propagation in an editable element or if the
-                // key is bound to a Vimari action.
-                e.stopPropagation()
-            }
-        } else if (!isActiveElementEditable()) {
+    if (settings.transparentBindings === true) {
+        if (boundKeys().has(e.key) && !isActiveElementEditable()) {
+            // If we are in normal mode with transparentBindings enabled we
+            // should only stop propagation in an editable element or if the
+            // key is bound to a Vimari action.
             e.stopPropagation()
         }
+    } else if (!isActiveElementEditable()) {
+        e.stopPropagation()
     }
+}
+
+// document.activeElement stops at the shadow host, so descend into open shadow roots.
+function deepActiveElement() {
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+        el = el.shadowRoot.activeElement;
+    }
+    return el;
 }
 
 // Check whether the current active element is editable.
 function isActiveElementEditable() {
-    const el = document.activeElement;
+    const el = deepActiveElement();
     return (el != null && isEditable(el))
 }
  
@@ -320,7 +342,7 @@ function addCssToPage(css) {
  * can be controlled via the keyboard, particularly SELECT combo boxes.
  */
 function isEditable(target) {
-	if (target.getAttribute("contentEditable") === "true")
+	if (target.isContentEditable)
 		return true;
 	var focusableInputs = ["input", "textarea", "select", "button"];
 	return focusableInputs.indexOf(target.tagName.toLowerCase()) >= 0;
@@ -341,6 +363,8 @@ function isEmbed(element) { return ["EMBED", "OBJECT"].indexOf(element.tagName) 
 function messageHandler(event){
     if (event.name == "updateSettingsEvent") {
         setSettings(event.message);
+    } else if (event.name == "settingsChangedEvent" && !inIframe()) {
+        extensionCommunicator.requestSettingsUpdate();
     }
 }
 
@@ -353,13 +377,25 @@ function setSettings(msg) {
 }
 
 function activateExtension(settings) {
+    // Start clean, settings can change while the page is open.
+    unbindKeyCodes();
+    deactivateLinkHintsMode();
+    if (insertMode) {
+        insertMode = false;
+        reportMode();
+    }
+
+    if (settings.enabled === false) {
+        return;
+    }
+
     if ((typeof settings != "undefined") &&
         isExcludedUrl(settings.excludedUrls, document.URL)) {
         return;
     }
 
     // Stop keydown propagation
-    document.addEventListener("keydown", stopSitePropagation(), true);
+    document.addEventListener("keydown", stopSitePropagation, true);
     bindKeyCodesToActions(settings);
 }
 
@@ -407,8 +443,14 @@ function inIframe () {
 
 if(!inIframe()){
     extensionCommunicator.requestSettingsUpdate()
+    reportMode();
+    // Switching tabs, and going back to a page Safari kept in memory.
+    document.addEventListener("visibilitychange", reportMode);
+    window.addEventListener("pageshow", reportMode);
 }
                                  
 // Export to make it testable
 window.isExcludedUrl = isExcludedUrl;
 window.stripProtocolAndWww = stripProtocolAndWww;
+window.isActiveElementEditable = isActiveElementEditable;
+window.setSettings = setSettings;

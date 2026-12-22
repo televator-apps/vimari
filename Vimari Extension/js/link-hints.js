@@ -207,9 +207,9 @@ function isVisible(element, clientRect) {
                                  // from the code above, widht & height are >= 3.
       radius = parseFloat(computedStyle.borderTopLeftRadius), 
       roundedBorderOffset = Math.ceil(radius * (1 - Math.sin(Math.PI / 4))), 
-      offset = Math.max(coordTruncationOffset, roundedBorderOffset);
-  if (offset >= clientRect.width || offset >= clientRect.height) 
-    return false;
+      // Never go past the center, small or pill-shaped elements can have a radius larger than themselves.
+      offset = Math.min(Math.max(coordTruncationOffset, roundedBorderOffset),
+                        clientRect.width / 2, clientRect.height / 2);
   var el = document.elementFromPoint(clientRect.left + offset, clientRect.top + offset);
   while (el && el !== element)
     el = el.parentNode;
@@ -352,7 +352,8 @@ function numberToHintString(number, numHintDigits) {
 }
 
 function simulateClick(link, openInNewTab) {
-  if (openInNewTab) {
+  // Buttons and the like have no URL to open in a new tab, so just click those.
+  if (openInNewTab && link.href) {
     console.log("-- Open link in new tab --");
     safari.extension.dispatchMessage("openLinkInTab", { url: link.href });
   } else {
@@ -405,3 +406,8 @@ function createMarkerFor(link, linkHintNumber, linkHintDigits) {
   marker.clickableItem = link.element;
   return marker;
 }
+
+// Export to make it testable
+window.deactivateLinkHintsMode = deactivateLinkHintsMode;
+window.isVisible = isVisible;
+window.simulateClick = simulateClick;

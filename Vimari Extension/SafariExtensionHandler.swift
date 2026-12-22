@@ -6,6 +6,8 @@ enum ActionType: String {
     case tabBackward
     case closeTab
     case updateSettings
+    case insertMode
+    case normalMode
 }
 
 enum InputAction: String {
@@ -21,7 +23,6 @@ enum TabDirection: String {
 class SafariExtensionHandler: SFSafariExtensionHandler {
     
     private enum Constant {
-        static let mainAppName = "Vimari"
         static let newTabPageURL = "https://duckduckgo.com" //Try it :D
     }
     
@@ -51,8 +52,11 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         NSLog("Received message: \(messageName)")
         switch ActionType(rawValue: messageName) {
         case .openLinkInTab:
-            let url = URL(string: userInfo?["url"] as! String)
-            openInNewTab(url: url!)
+            guard let urlString = userInfo?["url"] as? String, let url = URL(string: urlString) else {
+                NSLog("openLinkInTab received without a valid url")
+                return
+            }
+            openInNewTab(url: url)
         case .tabForward:
             changeTab(withDirection: .forward, from: page)
         case .tabBackward:
@@ -60,16 +64,19 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         case .closeTab:
             closeTab(from: page)
         case .updateSettings:
-            updateSettings(page: page)
+            updateSettings(page: page, site: userInfo?["site"] as? String)
+        case .insertMode:
+            // Not a template image, so Safari can keep its color.
+            setToolbarIcon(NSImage(named: "ToolbarItemIconInsert"), from: page)
+        case .normalMode:
+            setToolbarIcon(nil, from: page) // nil restores the default icon
         case .none:
             NSLog("Received message with unsupported type: \(messageName)")
         }
     }
 
-    override func toolbarItemClicked(in _: SFSafariWindow) {
-        // This method will be called when your toolbar item is clicked.
-        NSLog("The extension's toolbar item was clicked")
-        NSWorkspace.shared.launchApplication(Constant.mainAppName)
+    override func popoverWillShow(in window: SFSafariWindow) {
+        SafariExtensionViewController.shared.refresh(for: window)
     }
 
     override func validateToolbarItem(in _: SFSafariWindow, validationHandler: @escaping ((Bool, String) -> Void)) {
@@ -135,6 +142,14 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         }
     }
     
+    // MARK: Toolbar
+
+    private func setToolbarIcon(_ image: NSImage?, from page: SFSafariPage) {
+        currentWindow(from: page) { window in
+            window?.getToolbarItem { $0?.setImage(image) }
+        }
+    }
+
     // MARK: Settings
 
     private func getSetting(_ settingKey: String) -> Any? {
@@ -147,14 +162,15 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         }
     }
     
-    private func updateSettings(page: SFSafariPage) {
+    private func updateSettings(page: SFSafariPage, site: String?) {
         do {
-            let settings: [String: Any]
+            var settings: [String: Any]
             if let userSettings = try? configuration.getUserSettings() {
                 settings = userSettings
             } else {
                 settings = try configuration.getDefaultSettings()
             }
+            settings["enabled"] = configuration.isEnabled && !configuration.disabledSites.contains(site ?? "")
             page.dispatch(settings: settings)
         } catch {
             NSLog(error.localizedDescription)
