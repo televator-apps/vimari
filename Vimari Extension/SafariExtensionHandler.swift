@@ -51,8 +51,11 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         NSLog("Received message: \(messageName)")
         switch ActionType(rawValue: messageName) {
         case .openLinkInTab:
-            let url = URL(string: userInfo?["url"] as! String)
-            openInNewTab(url: url!)
+            guard let urlString = userInfo?["url"] as? String, let url = URL(string: urlString) else {
+                NSLog("openLinkInTab received without a valid url")
+                return
+            }
+            openInNewTab(url: url)
         case .tabForward:
             changeTab(withDirection: .forward, from: page)
         case .tabBackward:
