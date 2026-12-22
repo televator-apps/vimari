@@ -152,8 +152,11 @@ Mousetrap.prototype.stopCallback = function(e, element, combo) {
 		return false;
 	}
 
+    // Events from a shadow DOM are retargeted to the host, look up the real target.
+    element = e.composedPath()[0] || element;
+
     var tagName = element.tagName;
-    var contentIsEditable = (element.contentEditable && element.contentEditable === 'true');
+    var contentIsEditable = element.isContentEditable;
 
     // stop for input, select, and textarea
     return tagName === 'INPUT' || tagName === 'SELECT' || tagName === 'TEXTAREA' || contentIsEditable;
@@ -166,7 +169,7 @@ function bindKeyCodesToActions(settings) {
 	if (topWindow) {
 		Mousetrap.bind('esc', enterNormalMode);
 		Mousetrap.bind('ctrl+[', enterNormalMode);
-		Mousetrap.bind('i', enterInsertMode);
+		Mousetrap.bind('i', enterInsertMode, 'keydown');
 		for (var actionName in actionMap) {
 			if (actionMap.hasOwnProperty(actionName)) {
 				var keyCode = getKeyCode(actionName);
@@ -178,7 +181,7 @@ function bindKeyCodesToActions(settings) {
 
 function enterNormalMode() {
 	// Clear input focus
-	document.activeElement.blur();
+	deepActiveElement().blur();
 
 	// Clear link hints (if any)
 	deactivateLinkHintsMode();
@@ -192,7 +195,7 @@ function enterNormalMode() {
 	insertMode = false;
     HUD.showForDuration('Normal Mode', hudDuration);
 
-	Mousetrap.bind('i', enterInsertMode);
+	Mousetrap.bind('i', enterInsertMode, 'keydown');
 }
 
 // Calling it 'insert mode', but it's really just a user-triggered
@@ -203,7 +206,10 @@ function enterInsertMode() {
     }
     insertMode = true;
     HUD.showForDuration('Insert Mode', hudDuration);
-	Mousetrap.unbind('i');
+	Mousetrap.unbind('i', 'keydown');
+
+    // Keep this key press from the website, unless it is being typed into a field.
+    return isActiveElementEditable();
 }
 
 function executeAction(actionName) {
@@ -272,9 +278,18 @@ function stopSitePropagation() {
     }
 }
 
+// document.activeElement stops at the shadow host, so descend into open shadow roots.
+function deepActiveElement() {
+    let el = document.activeElement;
+    while (el && el.shadowRoot && el.shadowRoot.activeElement) {
+        el = el.shadowRoot.activeElement;
+    }
+    return el;
+}
+
 // Check whether the current active element is editable.
 function isActiveElementEditable() {
-    const el = document.activeElement;
+    const el = deepActiveElement();
     return (el != null && isEditable(el))
 }
  
@@ -320,7 +335,7 @@ function addCssToPage(css) {
  * can be controlled via the keyboard, particularly SELECT combo boxes.
  */
 function isEditable(target) {
-	if (target.getAttribute("contentEditable") === "true")
+	if (target.isContentEditable)
 		return true;
 	var focusableInputs = ["input", "textarea", "select", "button"];
 	return focusableInputs.indexOf(target.tagName.toLowerCase()) >= 0;
@@ -412,3 +427,5 @@ if(!inIframe()){
 // Export to make it testable
 window.isExcludedUrl = isExcludedUrl;
 window.stripProtocolAndWww = stripProtocolAndWww;
+window.isActiveElementEditable = isActiveElementEditable;
+window.setSettings = setSettings;
