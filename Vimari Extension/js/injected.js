@@ -237,7 +237,7 @@ function executeAction(actionName) {
 
 function unbindKeyCodes() {
 	Mousetrap.reset();
-    document.removeEventListener("keydown", stopSitePropagation);
+    document.removeEventListener("keydown", stopSitePropagation, true);
 }
 
 // Returns all keys bound in the settings.
@@ -267,23 +267,21 @@ function boundKeys() {
 // Stops propagation of keyboard events in normal mode. Adding this
 // callback to the document using the useCapture flag allows us to
 // prevent custom key behaviour implemented by the underlying website.
-function stopSitePropagation() {
-    return function (e) {
-        if (insertMode) {
-            // Never stop propagation in insert mode.
-            return
-        }
+function stopSitePropagation(e) {
+    if (insertMode) {
+        // Never stop propagation in insert mode.
+        return
+    }
 
-        if (settings.transparentBindings === true) {
-            if (boundKeys().has(e.key) && !isActiveElementEditable()) {
-                // If we are in normal mode with transparentBindings enabled we
-                // should only stop propagation in an editable element or if the
-                // key is bound to a Vimari action.
-                e.stopPropagation()
-            }
-        } else if (!isActiveElementEditable()) {
+    if (settings.transparentBindings === true) {
+        if (boundKeys().has(e.key) && !isActiveElementEditable()) {
+            // If we are in normal mode with transparentBindings enabled we
+            // should only stop propagation in an editable element or if the
+            // key is bound to a Vimari action.
             e.stopPropagation()
         }
+    } else if (!isActiveElementEditable()) {
+        e.stopPropagation()
     }
 }
 
@@ -365,6 +363,8 @@ function isEmbed(element) { return ["EMBED", "OBJECT"].indexOf(element.tagName) 
 function messageHandler(event){
     if (event.name == "updateSettingsEvent") {
         setSettings(event.message);
+    } else if (event.name == "settingsChangedEvent" && !inIframe()) {
+        extensionCommunicator.requestSettingsUpdate();
     }
 }
 
@@ -377,13 +377,25 @@ function setSettings(msg) {
 }
 
 function activateExtension(settings) {
+    // Start clean, settings can change while the page is open.
+    unbindKeyCodes();
+    deactivateLinkHintsMode();
+    if (insertMode) {
+        insertMode = false;
+        reportMode();
+    }
+
+    if (settings.enabled === false) {
+        return;
+    }
+
     if ((typeof settings != "undefined") &&
         isExcludedUrl(settings.excludedUrls, document.URL)) {
         return;
     }
 
     // Stop keydown propagation
-    document.addEventListener("keydown", stopSitePropagation(), true);
+    document.addEventListener("keydown", stopSitePropagation, true);
     bindKeyCodesToActions(settings);
 }
 

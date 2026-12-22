@@ -23,7 +23,6 @@ enum TabDirection: String {
 class SafariExtensionHandler: SFSafariExtensionHandler {
     
     private enum Constant {
-        static let mainAppName = "Vimari"
         static let newTabPageURL = "https://duckduckgo.com" //Try it :D
     }
     
@@ -65,7 +64,7 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         case .closeTab:
             closeTab(from: page)
         case .updateSettings:
-            updateSettings(page: page)
+            updateSettings(page: page, site: userInfo?["site"] as? String)
         case .insertMode:
             // Not a template image, so Safari can keep its color.
             setToolbarIcon(NSImage(named: "ToolbarItemIconInsert"), from: page)
@@ -76,10 +75,8 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         }
     }
 
-    override func toolbarItemClicked(in _: SFSafariWindow) {
-        // This method will be called when your toolbar item is clicked.
-        NSLog("The extension's toolbar item was clicked")
-        NSWorkspace.shared.launchApplication(Constant.mainAppName)
+    override func popoverWillShow(in window: SFSafariWindow) {
+        SafariExtensionViewController.shared.refresh(for: window)
     }
 
     override func validateToolbarItem(in _: SFSafariWindow, validationHandler: @escaping ((Bool, String) -> Void)) {
@@ -165,14 +162,15 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         }
     }
     
-    private func updateSettings(page: SFSafariPage) {
+    private func updateSettings(page: SFSafariPage, site: String?) {
         do {
-            let settings: [String: Any]
+            var settings: [String: Any]
             if let userSettings = try? configuration.getUserSettings() {
                 settings = userSettings
             } else {
                 settings = try configuration.getDefaultSettings()
             }
+            settings["enabled"] = configuration.isEnabled && !configuration.disabledSites.contains(site ?? "")
             page.dispatch(settings: settings)
         } catch {
             NSLog(error.localizedDescription)

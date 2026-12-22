@@ -408,5 +408,6 @@ function createMarkerFor(link, linkHintNumber, linkHintDigits) {
 }
 
 // Export to make it testable
+window.deactivateLinkHintsMode = deactivateLinkHintsMode;
 window.isVisible = isVisible;
 window.simulateClick = simulateClick;

@@ -5,12 +5,12 @@ var SafariExtensionCommunicator = (function (msgHandler) {
     // Connect the provided message handler to the received messages.
     safari.self.addEventListener("message", msgHandler)
 
-    var sendMessage = function(msgName) {
-        safari.extension.dispatchMessage(msgName)
+    var sendMessage = function(msgName, userInfo) {
+        safari.extension.dispatchMessage(msgName, userInfo)
     }
 
     publicAPI.requestSettingsUpdate = function() {
-        sendMessage("updateSettings")
+        sendMessage("updateSettings", { site: window.location.hostname })
     }
     publicAPI.requestTabForward = function() {
         sendMessage("tabForward")

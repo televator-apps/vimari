@@ -192,6 +192,18 @@ describe('insert mode', () => {
         expect(reportMode.mock.calls.pop()).to.eql([true]);
         expect(pressI().defaultPrevented).to.be(false);
 
+        // Disabling leaves insert mode and gives all keys to the website, enabling works without a reload.
+        const settings = require('../Vimari Extension/json/defaultSettings.json');
+        const siteListener = jest.fn();
+        document.body.addEventListener('keydown', siteListener);
+        window.setSettings({ ...settings, enabled: false });
+        expect(reportMode.mock.calls.pop()).to.eql([false]);
+        expect(pressI().defaultPrevented).to.be(false);
+        expect(siteListener.mock.calls.length).to.be(1);
+        window.setSettings({ ...settings, enabled: true });
+        expect(pressI().defaultPrevented).to.be(true);
+        expect(siteListener.mock.calls.length).to.be(1);
+
         reportMode.mockClear();
         document.dispatchEvent(new Event('visibilitychange'));
         expect(reportMode.mock.calls).to.eql([[true]]);

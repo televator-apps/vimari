@@ -6,7 +6,9 @@
 //  Copyright © 2019 net.televator. All rights reserved.
 //
 
-protocol ConfigurationModelProtocol {
+protocol ConfigurationModelProtocol: AnyObject {
+    var isEnabled: Bool { get set }
+    var disabledSites: [String] { get set }
     func editConfigFile() throws
     func resetConfigFile() throws
     func getDefaultSettings() throws -> [String: Any]
@@ -22,6 +24,19 @@ class ConfigurationModel: ConfigurationModelProtocol {
         static let settingsFileName = "defaultSettings"
         static let userSettingsFileName = "userSettings"
         static let defaultEditor = "TextEdit"
+        static let disabledKey = "disabled"
+        static let disabledSitesKey = "disabledSites"
+    }
+
+    // Kept out of the settings file, rewriting that would lose the user's formatting.
+    var isEnabled: Bool {
+        get { !UserDefaults.standard.bool(forKey: Constant.disabledKey) }
+        set { UserDefaults.standard.set(!newValue, forKey: Constant.disabledKey) }
+    }
+
+    var disabledSites: [String] {
+        get { UserDefaults.standard.stringArray(forKey: Constant.disabledSitesKey) ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: Constant.disabledSitesKey) }
     }
 
     let userSettingsUrl: URL = FileManager.documentDirectoryURL
