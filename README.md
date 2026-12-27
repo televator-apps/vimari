@@ -65,6 +65,34 @@ the file.
 ## Usage
 
 ### Settings
+
+Click **Open Configuration File** in Vimari to edit `userSettings.json`.
+Save it as plain text with straight double quotes, then reload the page in Safari.
+You can keep just the settings you want to change. Vimari fills in missing
+settings and individual shortcuts from the [current defaults](Vimari%20Extension/json/defaultSettings.json)
+without rewriting your file.
+
+For example, this sets the scroll distance, gives one command two shortcuts,
+and disables the reload shortcut.
+
+```json
+{
+  "scrollSize": 100,
+  "bindings": {
+    "goToPageTop": ["g g", "shift+k"],
+    "reload": []
+  }
+}
+```
+
+Use `[]` to unbind a command. Remove its entry to restore its default.
+If a new default uses a shortcut you've already assigned, your assignment wins.
+
+If you see **!** on Vimari's toolbar button, open Vimari and click the refresh
+button beside **Status** to check your file. Invalid JSON makes Vimari use all
+defaults. An invalid value falls back to the default for that setting or
+command. Fix the reported problem, save, then reload the page in Safari.
+
 **Modifier** - Modifier key to hold down with your action key. If
 you leave it blank you don't need to hold down anything (default
 setting).
@@ -94,11 +122,6 @@ while in insert mode you can use the websites own keybindings.
 be your style, instead the transparent bindings setting (when enabled)
 allows you to use all **non-Vimari-bound** keys to interact with the web
 page as if you were in insert mode.
-
-**Multiple Bindings** - You can bind multiple keybindings to a Vimari
-action. This is done by specifying an array of bindings in the 
-configuration file, like so: `"goToPageTop": ["g g", "shift+k"]`.
-
 
 ### Keyboard Bindings
 

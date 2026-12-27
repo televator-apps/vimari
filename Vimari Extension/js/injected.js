@@ -159,21 +159,28 @@ Mousetrap.prototype.stopCallback = function(e, element, combo) {
     return tagName === 'INPUT' || tagName === 'SELECT' || tagName === 'TEXTAREA' || contentIsEditable;
 };
 
-// Set up key codes to event handlers
+// Keep site key handling in sync with the shortcuts actually registered.
+var boundKeys = new Set();
+
 function bindKeyCodesToActions(settings) {
-	// Only add if topWindow... not iframe
     Mousetrap.reset();
-	if (topWindow) {
-		Mousetrap.bind('esc', enterNormalMode);
-		Mousetrap.bind('ctrl+[', enterNormalMode);
-		Mousetrap.bind('i', enterInsertMode);
-		for (var actionName in actionMap) {
-			if (actionMap.hasOwnProperty(actionName)) {
-				var keyCode = getKeyCode(actionName);
-				Mousetrap.bind(keyCode, executeAction(actionName), 'keydown');
-			}
-		}
-	}
+    if (!topWindow) return;
+
+    Mousetrap.bind('esc', enterNormalMode);
+    Mousetrap.bind('ctrl+[', enterNormalMode);
+    Mousetrap.bind('i', enterInsertMode);
+    boundKeys = new Set(['i', 'Escape', 'Control', '[']);
+
+    for (const action of Object.keys(actionMap)) {
+        const binding = settings.bindings && settings.bindings[action];
+        const shortcuts = Array.isArray(binding) ? binding : [binding];
+        for (const shortcut of shortcuts) {
+            if (typeof shortcut !== 'string' || !shortcut.trim()) continue;
+            const keys = settings.modifier ? `${settings.modifier}+${shortcut}` : shortcut;
+            Mousetrap.bind(keys, executeAction(action), 'keydown');
+            keys.split(/\+| /).forEach(key => boundKeys.add(key));
+        }
+    }
 }
 
 function enterNormalMode() {
@@ -225,30 +232,6 @@ function unbindKeyCodes() {
     document.removeEventListener("keydown", stopSitePropagation);
 }
 
-// Returns all keys bound in the settings.
-function boundKeys() {
-    const splitBinding = s => s.split(/\+| /i)
-    var bindings = Object.values(settings.bindings)
-        // Split multi-key bindings.
-        .flatMap(s => {
-            if (typeof s === "string" || s instanceof String) {
-                return splitBinding(s)
-            } else if (Array.isArray(s)) {
-                return s.flatMap(splitBinding)
-            }
-        })
-
-    // Manually add the modifier, i, esc, and ctr+[.
-    bindings.push(settings.modifier)
-    bindings.push("i")
-    bindings.push("Escape")
-    bindings.push("Control")
-    bindings.push("[")
-
-    // Use a set to remove duplicates.
-    return new Set(bindings)
-}
-
 // Stops propagation of keyboard events in normal mode. Adding this
 // callback to the document using the useCapture flag allows us to
 // prevent custom key behaviour implemented by the underlying website.
@@ -260,7 +243,7 @@ function stopSitePropagation() {
         }
 
         if (settings.transparentBindings === true) {
-            if (boundKeys().has(e.key) && !isActiveElementEditable()) {
+            if (boundKeys.has(e.key) && !isActiveElementEditable()) {
                 // If we are in normal mode with transparentBindings enabled we
                 // should only stop propagation in an editable element or if the
                 // key is bound to a Vimari action.
@@ -277,30 +260,6 @@ function isActiveElementEditable() {
     const el = document.activeElement;
     return (el != null && isEditable(el))
 }
- 
-
-// Adds an optional modifier to the configured key code for the action
-function getKeyCode(actionName) {
-    if (settings === undefined) {
-        return ''
-    }
-
-	var keyCode = settings["bindings"][actionName];
-    const addModifier = s => {
-        if (settings.modifier && settings.modifier.length > 0) {
-            return `${settings.modifier}+${s}`
-        } else {
-            return s
-        }
-    }
-
-    if (Array.isArray(keyCode)) {
-        return keyCode.map(addModifier)
-    } else {
-        return addModifier(keyCode)
-    }
-}
-
 
 /*
  * Adds the given CSS to the page.
@@ -353,18 +312,26 @@ function setSettings(msg) {
 }
 
 function activateExtension(settings) {
-    if ((typeof settings != "undefined") &&
-        isExcludedUrl(settings.excludedUrls, document.URL)) {
+    let invalidPattern;
+    if (isExcludedUrl(settings.excludedUrls, document.URL, index => { invalidPattern = index; })) {
         return;
     }
 
     // Stop keydown propagation
     document.addEventListener("keydown", stopSitePropagation(), true);
     bindKeyCodesToActions(settings);
+
+    if (invalidPattern) {
+        const warn = () => HUD.showForDuration(
+            `Vimari skipped pattern ${invalidPattern} in excludedUrls. Check the expression in userSettings.json.`,
+            hudDuration);
+        if (document.body) warn();
+        else document.addEventListener('DOMContentLoaded', warn, {once: true});
+    }
 }
 
-function isExcludedUrl(storedExcludedUrls, currentUrl) {
-	if (!storedExcludedUrls.length) {
+function isExcludedUrl(storedExcludedUrls, currentUrl, onInvalidPattern) {
+	if (typeof storedExcludedUrls !== 'string' || !storedExcludedUrls.length) {
 		return false;
 	}
 
@@ -374,7 +341,13 @@ function isExcludedUrl(storedExcludedUrls, currentUrl) {
         url = excludedUrls[_i];
         formattedUrl = stripProtocolAndWww(url);
         formattedUrl = formattedUrl.toLowerCase().trim();
-        regexp = new RegExp('((.*)?(' + formattedUrl + ')+(.*))');
+        if (!formattedUrl) continue;
+        try {
+            regexp = new RegExp('((.*)?(' + formattedUrl + ')+(.*))');
+        } catch (error) {
+            if (onInvalidPattern) onInvalidPattern(_i + 1);
+            continue;
+        }
         if (currentUrl.toLowerCase().match(regexp)) {
             return true;
         }
