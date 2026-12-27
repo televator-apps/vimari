@@ -72,7 +72,7 @@ struct Settings {
         } catch {
             let index = (error as NSError).userInfo["NSJSONSerializationErrorIndex"] as? Int
             let location = index.map { " near line \(data.prefix(max(0, $0)).filter { $0 == 10 }.count + 1)" } ?? ""
-            problems.append("Invalid JSON\(location). Check straight double quotes, commas and braces. Vimari is using defaults.")
+            problems.append("Invalid JSON\(location). Check straight double quotes, commas, and braces. Vimari is using defaults.")
             return
         }
         guard let overrides = object as? [String: Any] else {
@@ -151,7 +151,7 @@ struct Settings {
             }
             let shortcuts = (value as? String).map { [$0] } ?? (value as? [String])
             guard let keys = shortcuts, keys.allSatisfy(Self.validShortcut) else {
-                problems.append("bindings.\(action) needs a shortcut string, an array of shortcuts or [] to unbind. Vimari is using its default.")
+                problems.append("bindings.\(action) needs a shortcut string, an array of shortcuts, or [] to unbind. Vimari is using its default.")
                 continue
             }
             bindings[action] = value
