@@ -1,4 +1,5 @@
 module.exports = {
+  testEnvironment: "jsdom",
   setupFiles: [
     "./Vimari Extension/js/mocks.js",
     "./Vimari Extension/json/defaultSettings.json",

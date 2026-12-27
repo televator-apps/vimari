@@ -1,15 +1,12 @@
-.PHONY: all test test-watch
-
-NPM=$(shell which npm)
-NPM_BIN=$(shell npm bin)
+.PHONY: all deps test test-watch
 
 all: deps
 
 deps:
-	@$(NPM) install
+	npm ci
 
 test:
-	@$(NPM_BIN)/jest tests
+	npm test
 
 test-watch:
-	@$(NPM_BIN)/jest --watch tests
+	npm test -- --watch

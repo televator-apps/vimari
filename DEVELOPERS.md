@@ -2,21 +2,46 @@
 
 ## Setup
 
-### Local setup
+```sh
+git clone https://github.com/televator-apps/vimari.git
+cd vimari
+```
 
-1. Clone the repository:
-   ```bash
-   git clone git@github.com:televator-apps/vimari.git
-   ```
-2. Open `Vimari.xcodeproj` with Xcode.
-3. [Set your signing team](https://help.apple.com/xcode/mac/current/#/dev23aab79b4) for both targets (Vimari and Vimari Extension).
-4. Run the project (<kbd>⌘</kbd>+<kbd>R</kbd>).
+CI runs the JavaScript tests and an unsigned macOS build independently on every push and pull request. You can run either check from the repository root.
 
-You might have to reload the website you had open for the changes to take effect. Also check your configuration file as it currently does not get upgraded automatically.
+### JavaScript tests
 
-### Linting & Formatting
+Use Node.js 26 and npm. This command installs the locked dependencies with `npm ci` and runs Jest.
 
-Code linting and formatting will be implemented in [#193](https://github.com/televator-apps/vimari/pull/193).
+```sh
+make all test
+```
+
+For subsequent runs, use `make test` or `npm test`. Use `make test-watch` to run tests related to changed files and press `a` to run them all. Jest discovers `*.spec.js` and `*.test.js` files under `tests/` and runs them in jsdom with Safari mocks.
+
+The clean install and tests were verified with Node.js 26.15.0 and npm 11.21.3.
+
+### Build the app and extension
+
+Both targets require macOS 12.0 or later. The intended browser baseline is [Safari 15 on macOS Monterey](https://webkit.org/blog/11989/new-webkit-features-in-safari-15/). The build checks do not verify Safari compatibility.
+
+Use the full Xcode installation. If you have multiple versions, set `DEVELOPER_DIR` to the chosen Xcode app’s `Contents/Developer` directory. This CI command builds the app and embedded extension without an Apple developer account.
+
+```sh
+xcodebuild -project Vimari.xcodeproj -scheme Vimari -configuration Debug \
+  -destination 'generic/platform=macOS' -derivedDataPath DerivedData \
+  CODE_SIGNING_ALLOWED=NO build
+```
+
+The result is `DerivedData/Build/Products/Debug/Vimari.app`. Both unsigned and development-signed Debug builds were verified on macOS 27.3 with Xcode 27.0 (macOS 27.0 SDK).
+
+### Check a signed build in Safari
+
+1. Open `Vimari.xcodeproj` in Xcode. If needed, [select your signing team](https://help.apple.com/xcode/mac/current/#/dev23aab79b4) for both **Vimari** and **Vimari Extension**. Keep personal signing changes local.
+2. Run the **Vimari** scheme on **My Mac** with <kbd>⌘</kbd>+<kbd>R</kbd>.
+3. In Safari, enable Vimari under **Settings → Extensions** and allow access to the test site.
+4. Load a regular HTTPS page with links, such as [example.com](https://example.com/). With focus outside a text field, press `f` with the default bindings. Check that link hints appear and press Escape to dismiss them.
+5. Quit and reopen Safari, then repeat the check. Rebuild and run Vimari, reload the page, and check again. If Vimari disappears, record the macOS, Safari and Xcode versions and which step failed in [#134](https://github.com/televator-apps/vimari/issues/134).
 
 ## Contributing
 
