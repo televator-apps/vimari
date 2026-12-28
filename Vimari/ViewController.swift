@@ -8,6 +8,7 @@ class ViewController: NSViewController {
     
     private enum Constant {
         static let extensionIdentifier = "net.televator.Vimari.SafariExtension"
+        static let checkSettings = "checkSettings"
         static let openSettings = "openSettings"
         static let resetSettings = "resetSettings"
     }
@@ -28,6 +29,7 @@ class ViewController: NSViewController {
                     if let state = state {
                         if state.isEnabled {
                             self.extensionStatus.stringValue = "Enabled"
+                            self.checkSettings()
                         } else {
                             self.extensionStatus.stringValue = "Disabled"
                         }
@@ -46,12 +48,52 @@ class ViewController: NSViewController {
         }
     }
 
+    private var settingsReply: Notification.Name?
+
+    private func checkSettings() {
+        let center = DistributedNotificationCenter.default()
+        if let previous = settingsReply {
+            center.removeObserver(self, name: previous, object: nil)
+        }
+        let request = UUID().uuidString
+        settingsReply = Notification.Name("net.televator.Vimari.settings.\(request)")
+        center.addObserver(self, selector: #selector(settingsChecked), name: settingsReply, object: nil)
+        SFSafariApplication.dispatchMessage(
+            withName: Constant.checkSettings,
+            toExtensionWithIdentifier: Constant.extensionIdentifier,
+            userInfo: ["request": request]) { error in
+                if let error = error {
+                    NSLog("Could not check Vimari settings: %@", error.localizedDescription)
+                }
+        }
+    }
+
+    @objc private func settingsChecked(_ notification: Notification) {
+        guard notification.name == settingsReply else { return }
+        DistributedNotificationCenter.default().removeObserver(self, name: settingsReply, object: nil)
+        settingsReply = nil
+        guard let message = notification.object as? String, !message.isEmpty, let window = view.window else { return }
+        let alert = NSAlert()
+        alert.messageText = "Check userSettings.json"
+        alert.informativeText = message + "\n\nYour file is unchanged. Save your edits and reload the page in Safari."
+        alert.addButton(withTitle: "Edit Settings")
+        alert.addButton(withTitle: "OK")
+        alert.window.contentView?.widthAnchor.constraint(greaterThanOrEqualToConstant: 360).isActive = true
+        alert.beginSheetModal(for: window) { response in
+            if response == .alertFirstButtonReturn { self.dispatchOpenSettings() }
+        }
+    }
+
+    deinit {
+        DistributedNotificationCenter.default().removeObserver(self)
+    }
+
     @IBAction func refreshButton(_: NSButton) {
         refreshExtensionStatus()
     }
 
-    override func viewDidLoad() {
-        super.viewDidLoad()
+    override func viewDidAppear() {
+        super.viewDidAppear()
 
         refreshExtensionStatus()
     }
@@ -79,7 +121,9 @@ class ViewController: NSViewController {
             toExtensionWithIdentifier: Constant.extensionIdentifier,
             userInfo: nil) { (error) in
                 if let error = error {
-                    print(error.localizedDescription)
+                    DispatchQueue.main.async {
+                        NSAlert(error: error).runModal()
+                    }
                 }
         }
     }
@@ -90,7 +134,9 @@ class ViewController: NSViewController {
             toExtensionWithIdentifier: Constant.extensionIdentifier,
             userInfo: nil) { (error) in
                 if let error = error {
-                    print(error.localizedDescription)
+                    DispatchQueue.main.async {
+                        NSAlert(error: error).runModal()
+                    }
                 }
         }
     }

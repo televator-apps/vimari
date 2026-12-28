@@ -9,6 +9,7 @@ enum ActionType: String {
 }
 
 enum InputAction: String {
+    case checkSettings
     case openSettings
     case resetSettings
 }
@@ -25,7 +26,8 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
         static let newTabPageURL = "https://duckduckgo.com" //Try it :D
     }
     
-    let configuration: ConfigurationModelProtocol = ConfigurationModel()
+    private let configuration = ConfigurationModel()
+    private var settingsBadge = ""
     
     //MARK: Overrides
 
@@ -33,6 +35,14 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
     override func messageReceivedFromContainingApp(withName messageName: String, userInfo: [String : Any]? = nil) {
         do {
             switch InputAction(rawValue: messageName) {
+            case .checkSettings:
+                // Safari's containing-app message has no reply payload. Answer only this
+                // request, without broadcasting file contents or user-provided values.
+                guard let id = userInfo?["request"] as? String, let request = UUID(uuidString: id) else { return }
+                let settings = try loadSettings()
+                DistributedNotificationCenter.default().postNotificationName(
+                    Notification.Name("net.televator.Vimari.settings.\(request.uuidString)"),
+                    object: settings.problemMessage, userInfo: nil, deliverImmediately: true)
             case .openSettings:
                 try configuration.editConfigFile()
             case .resetSettings:
@@ -74,7 +84,7 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
 
     override func validateToolbarItem(in _: SFSafariWindow, validationHandler: @escaping ((Bool, String) -> Void)) {
         // This is called when Safari's state changed in some way that would require the extension's toolbar item to be validated again.
-        validationHandler(true, "")
+        validationHandler(true, settingsBadge)
     }
 
     override func popoverViewController() -> SFSafariExtensionViewController {
@@ -137,36 +147,21 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
     
     // MARK: Settings
 
-    private func getSetting(_ settingKey: String) -> Any? {
-        do {
-            let settings = try configuration.getUserSettings()
-            return settings[settingKey]
-        } catch {
-            NSLog("Was not able to retrieve the user settings\n\(error.localizedDescription)")
-            return nil
+    private func loadSettings() throws -> Settings {
+        let settings = try configuration.load()
+        let badge = settings.problems.isEmpty ? "" : "!"
+        if settingsBadge != badge {
+            settingsBadge = badge
+            SFSafariApplication.setToolbarItemsNeedUpdate()
         }
+        return settings
     }
-    
+
     private func updateSettings(page: SFSafariPage) {
         do {
-            let settings: [String: Any]
-            if let userSettings = try? configuration.getUserSettings() {
-                settings = userSettings
-            } else {
-                settings = try configuration.getDefaultSettings()
-            }
-            page.dispatch(settings: settings)
+            page.dispatch(settings: try loadSettings().values)
         } catch {
-            NSLog(error.localizedDescription)
-        }
-    }
-    
-    private func fallbackSettings(page: SFSafariPage) {
-        do {
-            let settings = try configuration.getUserSettings()
-            page.dispatch(settings: settings)
-        } catch {
-            NSLog(error.localizedDescription)
+            NSLog("Could not load bundled Vimari defaults: %@", error.localizedDescription)
         }
     }
 }

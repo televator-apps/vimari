@@ -212,7 +212,7 @@ DQ
                                                 <subviews>
                                                     <button verticalHuggingPriority="750" translatesAutoresizingMaskIntoConstraints="NO" id="aT9-JG-1sF">
                                                         <rect key="frame" x="-7" y="17" width="190" height="32"/>
-                                                        <buttonCell key="cell" type="push" title="Open Configuration File" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="KIt-L8-6y7">
+                                                        <buttonCell key="cell" type="push" title="Edit Settings" bezelStyle="rounded" alignment="center" borderStyle="border" imageScaling="proportionallyDown" inset="2" id="KIt-L8-6y7">
                                                             <behavior key="behavior" pushIn="YES" lightByBackground="YES" lightByGray="YES"/>
                                                             <font key="font" metaFont="system"/>
                                                         </buttonCell>
