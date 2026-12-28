@@ -78,6 +78,7 @@ class ViewController: NSViewController {
         alert.informativeText = message + "\n\nYour file is unchanged. Save your edits and reload the page in Safari."
         alert.addButton(withTitle: "Open Configuration File")
         alert.addButton(withTitle: "OK")
+        alert.window.contentView?.widthAnchor.constraint(greaterThanOrEqualToConstant: 360).isActive = true
         alert.beginSheetModal(for: window) { response in
             if response == .alertFirstButtonReturn { self.dispatchOpenSettings() }
         }
