@@ -17,6 +17,7 @@ struct SettingsTests {
         let fresh = try model.load()
         let created = try Data(contentsOf: userFile)
         precondition(created == defaultsData && fresh.problems.isEmpty)
+        precondition(fresh.problemMessage.isEmpty)
         precondition(defaults.isEqual(to: fresh.values))
 
         func load(_ json: String, errors: [String] = []) throws -> [String: Any] {
@@ -88,6 +89,27 @@ struct SettingsTests {
         let badBindings = try load(#"{"bindings":[],"scrollSize":55}"#, errors: ["bindings"])
         precondition(badBindings["scrollSize"] as? Int == 55)
         precondition(badBindings["bindings"] as? [String: String] == defaults["bindings"] as? [String: String])
+
+        func message(for json: String) -> String {
+            var settings = fresh
+            settings.apply(Data(json.utf8))
+            return settings.problemMessage
+        }
+
+        let bindingError = "bindings.reload needs a shortcut string, an array of shortcuts, or [] to unbind."
+        let single = message(for: #"{"bindings":{"reload":false}}"#)
+        precondition(single == bindingError + " Vimari is using its default.")
+
+        let multiple = message(for: #"{"bindings":{"reload":20},"linkHintCharacters":"f","scrollSize":false}"#)
+        precondition(multiple == [
+            "Vimari is using defaults for invalid settings.",
+            bindingError,
+            "linkHintCharacters needs at least two distinct characters without spaces or repeats.",
+            "scrollSize needs a positive number."
+        ].joined(separator: "\n\n"))
+
+        let unknown = message(for: #"{"unknown":true,"another":1}"#)
+        precondition(unknown == "Unknown setting. Check the names against defaultSettings.json.")
 
         let mixed = try load(#"""
         {

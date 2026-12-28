@@ -40,10 +40,9 @@ class SafariExtensionHandler: SFSafariExtensionHandler {
                 // request, without broadcasting file contents or user-provided values.
                 guard let id = userInfo?["request"] as? String, let request = UUID(uuidString: id) else { return }
                 let settings = try loadSettings()
-                let message = settings.problems.prefix(3).joined(separator: "\n\n")
                 DistributedNotificationCenter.default().postNotificationName(
                     Notification.Name("net.televator.Vimari.settings.\(request.uuidString)"),
-                    object: message, userInfo: nil, deliverImmediately: true)
+                    object: settings.problemMessage, userInfo: nil, deliverImmediately: true)
             case .openSettings:
                 try configuration.editConfigFile()
             case .resetSettings:

@@ -54,7 +54,7 @@ struct ConfigurationModel {
             let data = try Data(contentsOf: userSettingsURL)
             settings.apply(data)
         } catch {
-            settings.problems.append("Could not read userSettings.json. Check the file permissions. Vimari is using defaults.")
+            settings.notices.insert("Could not read userSettings.json. Check the file permissions. Vimari is using defaults.")
         }
         return settings
     }
@@ -63,7 +63,20 @@ struct ConfigurationModel {
 struct Settings {
     var values: [String: Any]
     // Only include known setting names and diagnostics. These messages can be shown in the containing app.
-    var problems: [String] = []
+    fileprivate var notices: Set<String> = []
+    fileprivate var invalidValues: [String] = []
+
+    var problems: [String] { invalidValues + notices.sorted() }
+
+    var problemMessage: String {
+        let visible = problems.prefix(3)
+        let details = visible.joined(separator: "\n\n")
+        guard !invalidValues.isEmpty else { return details }
+        if visible.count == 1 {
+            return details + " Vimari is using its default."
+        }
+        return "Vimari is using defaults for invalid settings.\n\n" + details
+    }
 
     mutating func apply(_ data: Data) {
         let object: Any
@@ -72,22 +85,22 @@ struct Settings {
         } catch {
             let index = (error as NSError).userInfo["NSJSONSerializationErrorIndex"] as? Int
             let location = index.map { " near line \(data.prefix(max(0, $0)).filter { $0 == 10 }.count + 1)" } ?? ""
-            problems.append("Invalid JSON\(location). Check straight double quotes, commas, and braces. Vimari is using defaults.")
+            notices.insert("Invalid JSON\(location). Check straight double quotes, commas, and braces. Vimari is using defaults.")
             return
         }
         guard let overrides = object as? [String: Any] else {
-            problems.append("Put your settings inside a JSON object { }. Vimari is using defaults.")
+            notices.insert("Put your settings inside a JSON object { }. Vimari is using defaults.")
             return
         }
         for (key, value) in overrides.sorted(by: { $0.key < $1.key }) {
             guard let fallback = values[key] else {
-                problems.append("Unknown setting. Check the names against defaultSettings.json.")
+                notices.insert("Unknown setting. Check the names against defaultSettings.json.")
                 continue
             }
             if key == "bindings" {
                 applyBindings(value)
             } else if let expected = Self.validationError(key, value, fallback) {
-                problems.append("\(key) needs \(expected). Vimari is using its default.")
+                invalidValues.append("\(key) needs \(expected).")
             } else {
                 values[key] = value
             }
@@ -134,14 +147,14 @@ struct Settings {
 
     private mutating func applyBindings(_ value: Any) {
         guard let overrides = value as? [String: Any], var bindings = values["bindings"] as? [String: Any] else {
-            problems.append("bindings needs a JSON object mapping commands to shortcuts. Vimari is using default bindings.")
+            invalidValues.append("bindings needs a JSON object mapping commands to shortcuts.")
             return
         }
         var claimed = Set<String>()
         var customized = Set<String>()
         for (action, value) in overrides.sorted(by: { $0.key < $1.key }) {
             guard bindings[action] != nil else {
-                problems.append("Unknown command in bindings. Check the names against defaultSettings.json.")
+                notices.insert("Unknown command in bindings. Check the names against defaultSettings.json.")
                 continue
             }
             // Older files may already use an empty string to disable a command.
@@ -151,7 +164,7 @@ struct Settings {
             }
             let shortcuts = (value as? String).map { [$0] } ?? (value as? [String])
             guard let keys = shortcuts, keys.allSatisfy(Self.validShortcut) else {
-                problems.append("bindings.\(action) needs a shortcut string, an array of shortcuts, or [] to unbind. Vimari is using its default.")
+                invalidValues.append("bindings.\(action) needs a shortcut string, an array of shortcuts, or [] to unbind.")
                 continue
             }
             bindings[action] = value
