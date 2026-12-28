@@ -66,7 +66,7 @@ the file.
 
 ### Settings
 
-Click **Open Configuration File** in Vimari to edit `userSettings.json`.
+Click **Edit Settings** in Vimari to edit `userSettings.json`.
 Save it as plain text with straight double quotes, then reload the page in Safari.
 You can keep just the settings you want to change. Vimari fills in missing
 settings and individual shortcuts from the [current defaults](Vimari%20Extension/json/defaultSettings.json)
