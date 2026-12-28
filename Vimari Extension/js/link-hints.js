@@ -278,7 +278,8 @@ function updateLinkHints() {
     if (isSelectable(matchedLink)) {
       matchedLink.focus();
       // When focusing a textbox, put the selection caret at the end of the textbox's contents.
-      matchedLink.setSelectionRange(matchedLink.value.length, matchedLink.value.length);
+      if (typeof matchedLink.setSelectionRange === "function")
+        matchedLink.setSelectionRange(matchedLink.value.length, matchedLink.value.length);
       deactivateLinkHintsMode();
     } else {
       // When we're opening the link in the current tab, don't navigate to the selected link immediately;
@@ -305,7 +306,21 @@ function updateLinkHints() {
 function isSelectable(element) {
   var selectableTypes = ["search", "text", "password"];
   return (element.tagName === "INPUT" && selectableTypes.indexOf(element.type) >= 0) ||
-      element.tagName === "TEXTAREA";
+      element.tagName === "TEXTAREA" ||
+      isInContentEditable(element);
+}
+
+/*
+ * Contenteditable elements (e.g. chat boxes such as Discord's) also have a text caret, including
+ * hinted elements nested inside an editable region. Links are excluded so they are still followed.
+ */
+function isInContentEditable(element) {
+  if (element.tagName === "A" && element.hasAttribute("href"))
+    return false;
+  if (element.isContentEditable === true)
+    return true;
+  var editableHost = element.closest ? element.closest("[contenteditable]") : null;
+  return editableHost !== null && editableHost.getAttribute("contenteditable") !== "false";
 }
 
 /*
